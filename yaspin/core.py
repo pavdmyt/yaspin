@@ -376,10 +376,10 @@ class Yaspin:
 
         Records the stop time, resets signal handlers to their default if
         they were modified, stops the spinning thread, clears the spinner
-        line, and shows the cursor.
+        line, and shows the cursor. The spinner does not need to have been started.
 
         Raises:
-            RuntimeError: If the stop_spin event is None.
+            RuntimeError: If a spin thread exists but the stop_spin event is None.
         """
         self._stop_time = time.time()
 
