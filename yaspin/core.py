@@ -847,11 +847,11 @@ class Yaspin:
         uframes = None  # unicode frames
         uframes_seq = None  # sequence of unicode frames
 
-        if isinstance(spinner.frames, str):
-            uframes = spinner.frames
+        if isinstance(spinner.frames, str | bytes):
+            uframes = to_unicode(spinner.frames)
 
         # TODO (pavdmyt): support any type that implements iterable
-        if isinstance(spinner.frames, Sequence):
+        elif isinstance(spinner.frames, Sequence):
             # Empty ``spinner.frames`` is handled by ``Yaspin._set_spinner``
             if spinner.frames and isinstance(spinner.frames[0], bytes):
                 uframes_seq = [to_unicode(frame) for frame in spinner.frames]

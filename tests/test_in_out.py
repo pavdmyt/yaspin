@@ -38,6 +38,10 @@ def test_input_converted_to_unicode(text, frames, interval, reversal, side):
 
     assert not isinstance(sp._frames, bytes)
 
+    if isinstance(frames, bytes) and frames:
+        expected_frames = frames.decode()
+        assert sp._frames == (expected_frames[::-1] if reversal else expected_frames)
+
     if isinstance(sp._frames, list | tuple):
         assert isinstance(sp._frames[0], str)
 
