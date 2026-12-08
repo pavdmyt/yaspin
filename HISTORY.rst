@@ -1,6 +1,11 @@
 Release History
 ===============
 
+Unreleased
+----------
+
+* Decode byte-string spinner frames before cycling or reversing them (#282).
+
 3.5.1 / 2026-09-18
 ------------------
 

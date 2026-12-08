@@ -15,7 +15,10 @@ import pytest
 from yaspin.core import default_handler, fancy_handler
 
 frame_cases = [
-    # XXX: try byte strings
+    # Byte strings
+    b"",
+    b"+x*",
+    "🌲🎄".encode(),
     # String types
     "",  # empty
     "+x*",  # ascii str
@@ -35,6 +38,9 @@ frame_cases = [
 
 
 frame_ids = [
+    "'empty bytes'",
+    "'ascii bytes'",
+    "'non-ascii bytes'",
     # String types
     "'empty str'",
     "'ascii str'",
