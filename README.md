@@ -418,7 +418,7 @@ import time
 from signal import SIGTERM, SIGUSR1
 
 from yaspin import yaspin
-from yaspin.signal_handlers import default_handler, fancy_handler
+from yaspin.core import default_handler, fancy_handler
 
 
 sigmap = {SIGUSR1: default_handler, SIGTERM: fancy_handler}
