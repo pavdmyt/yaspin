@@ -538,6 +538,7 @@ class Yaspin:
             if self._last_frame is None:
                 raise RuntimeError("last_frame is None")
             self._stream.write(self._last_frame)
+            self._stream.flush()
             self._cur_line_len = 0
 
     def _spin(self) -> None:
