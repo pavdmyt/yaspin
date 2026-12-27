@@ -191,6 +191,7 @@ class Yaspin:
         self._stop_spin: threading.Event | None = None
         self._hide_spin: threading.Event | None = None
         self._spin_thread: threading.Thread | None = None
+        self._spin_error: Exception | None = None
         self._last_frame: str | None = None
         self._hidden_level = 0
         self._cur_line_len = 0
@@ -218,9 +219,15 @@ class Yaspin:
     ) -> None:
         if self._spin_thread is None:
             raise RuntimeError("spin thread is None")
-        # Avoid stop() execution for the 2nd time
-        if self._spin_thread.is_alive():
+        # Retry an interrupted stop and collect any pending worker error.
+        if not self._spin_thread.is_alive() and self._spin_error is None:
+            return
+        try:
             self.stop()
+        except Exception:
+            # Preserve an exception raised by the context body.
+            if exc_type is None:
+                raise
 
     def __call__(self, fn: Callable[P, T]) -> Callable[P, T]:
         @functools.wraps(fn)
@@ -362,7 +369,8 @@ class Yaspin:
         self._stop_time = None
         self._stop_spin = threading.Event()
         self._hide_spin = threading.Event()
-        self._spin_thread = threading.Thread(target=self._spin)
+        self._spin_error = None
+        self._spin_thread = threading.Thread(target=self._spin_worker)
         try:
             self._spin_thread.start()
         finally:
@@ -377,6 +385,10 @@ class Yaspin:
         Records the stop time, resets signal handlers to their default if
         they were modified, stops the spinning thread, clears the spinner
         line, and shows the cursor.
+
+        After cleanup, any exception from the spinner thread is re-raised
+        once in the calling thread. On context exit, an exception from
+        the context body takes precedence.
 
         Raises:
             RuntimeError: If the stop_spin event is None.
@@ -393,8 +405,11 @@ class Yaspin:
             self._stop_spin.set()
             self._spin_thread.join()
 
+        error, self._spin_error = self._spin_error, None
         self._clear_line()
         self._show_cursor()
+        if error is not None:
+            raise error
 
     def hide(self) -> None:
         """
@@ -539,6 +554,13 @@ class Yaspin:
                 raise RuntimeError("last_frame is None")
             self._stream.write(self._last_frame)
             self._cur_line_len = 0
+
+    def _spin_worker(self) -> None:
+        try:
+            self._spin()
+        except Exception as exc:
+            # stop() joins this thread before reading the exception.
+            self._spin_error = exc
 
     def _spin(self) -> None:
         """
