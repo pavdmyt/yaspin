@@ -28,6 +28,7 @@ from typing import (
 
 import functools
 import itertools
+import os
 import shutil
 import signal
 import sys
@@ -581,21 +582,27 @@ class Yaspin:
 
     def _compose_color_func(self) -> Callable[..., str] | None:
         """
-        Compose a color function based on the current environment.
+        Compose a color function for the target stream and current environment.
 
-        If the environment is Jupyter, returns None as ANSI color control sequences
-        are problematic in Jupyter notebooks. Otherwise, returns a partial function
-        that applies the specified color, background color, and attributes to text.
+        Non-TTY streams stay uncolored even when stdout is a terminal.
         """
-        if not self._supports_ansi_codes():
-            # ANSI Color Control Sequences are problematic in non-TTY streams
+        if not self._supports_ansi_codes() or not (self._color or self._on_color or self._attrs):
             return None
 
+        # The stream has already passed our TTY check. Do not let termcolor
+        # check sys.stdout again, but preserve its environment overrides.
+        no_color = bool(
+            os.environ.get("ANSI_COLORS_DISABLED")
+            or os.environ.get("NO_COLOR")
+            or (os.environ.get("TERM") == "dumb" and not os.environ.get("FORCE_COLOR"))
+        )
         return functools.partial(
             colored,
             color=self._color,
             on_color=self._on_color,
             attrs=list(self._attrs),
+            no_color=no_color,
+            force_color=True,
         )
 
     def _compose_out(self, frame: str, mode: str | None = None) -> str:

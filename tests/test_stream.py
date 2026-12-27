@@ -11,9 +11,63 @@ import threading
 import time
 import warnings
 
+from termcolor import can_colorize
+
 import pytest
 
 from yaspin import yaspin
+
+
+@pytest.mark.parametrize(
+    "style,ansi",
+    [({"color": "red"}, "\033[31m"), ({"on_color": "on_red"}, "\033[41m"), ({"attrs": ["bold"]}, "\033[1m")],
+)
+def test_tty_stream_colors_with_redirected_stdout(monkeypatch, style, ansi):
+    """A TTY target should not lose its colors when stdout is redirected."""
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+    monkeypatch.delenv("ANSI_COLORS_DISABLED", raising=False)
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.delenv("FORCE_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm")
+    can_colorize.cache_clear()
+    target = io.StringIO()
+    monkeypatch.setattr(target, "isatty", lambda: True)
+    try:
+        sp = yaspin(stream=target, **style)
+        sp.ok("/")
+        assert f"{ansi}/\033[0m" in target.getvalue()
+    finally:
+        can_colorize.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "variable,value", [("NO_COLOR", "1"), ("ANSI_COLORS_DISABLED", "1"), ("TERM", "dumb")]
+)
+def test_tty_stream_respects_color_disable(monkeypatch, variable, value):
+    monkeypatch.delenv("ANSI_COLORS_DISABLED", raising=False)
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.delenv("FORCE_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm")
+    monkeypatch.setenv(variable, value)
+    can_colorize.cache_clear()
+    target = io.StringIO()
+    monkeypatch.setattr(target, "isatty", lambda: True)
+    try:
+        sp = yaspin(stream=target, color="red")
+        sp.ok("/")
+        assert "\033[31m" not in target.getvalue()
+    finally:
+        can_colorize.cache_clear()
+
+
+def test_redirected_target_stays_uncolored(monkeypatch):
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    target = io.StringIO()
+    with pytest.warns(UserWarning):
+        sp = yaspin(stream=target, color="red")
+    sp.ok("/")
+    assert "\033[" not in target.getvalue()
 
 
 def test_stream_parameter_default():
