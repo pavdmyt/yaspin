@@ -7,6 +7,8 @@ Basic unittests.
 
 from collections import namedtuple
 
+import signal
+
 import pytest
 
 from yaspin import Spinner, yaspin
@@ -51,3 +53,22 @@ def test_decorator_usage():
     def decorated_func(): ...
 
     decorated_func()
+
+
+@pytest.mark.parametrize("width", [80, 1], ids=["running", "failed"])
+def test_context_exit_retries_incomplete_stop(mocker, width):
+    sp = yaspin()
+    sp._terminal_width = width
+    sp._dfl_sigmap = {signal.SIGINT: signal.SIG_DFL}
+    mocker.patch.object(sp, "_reset_signal_handlers", side_effect=[RuntimeError("reset failed"), None])
+
+    try:
+        with pytest.raises(RuntimeError, match="reset failed"), sp:
+            if width == 1:
+                sp._spin_thread.join(timeout=1)
+            sp.stop()
+        assert sp._stop_spin.is_set()
+        assert not sp._spin_thread.is_alive()
+    finally:
+        sp._dfl_sigmap.clear()
+        sp.stop()
